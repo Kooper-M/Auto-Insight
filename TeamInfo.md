@@ -25,4 +25,4 @@
 
 ## Project Summary
 
-This is a summary of the project!
+Our project is a vehicle reliability and safety web application that combines real vehicle datasets with user-created maintenance and mileage records. Users will be able to search and compare vehicles, view maintenance and safety information, track mileage history, and analyze reliability patterns such as component incidents and the mileage at which those incidents occur.
