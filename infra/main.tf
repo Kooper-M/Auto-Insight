@@ -23,11 +23,18 @@ resource "google_sql_database_instance" "main" {
   name                = "team023-db"
   database_version    = "MYSQL_8_0"
   region              = "us-central1"
-  deletion_protection = false
+  deletion_protection = true
 
   settings {
-    tier    = "db-f1-micro"
-    edition = "ENTERPRISE"
+    tier                        = "db-f1-micro"
+    edition                     = "ENTERPRISE"
+    deletion_protection_enabled = true
+
+    backup_configuration {
+      enabled            = true
+      binary_log_enabled = true
+      start_time         = "08:00"
+    }
   }
 }
 
