@@ -1,3 +1,6 @@
+
+-- Advanced Query: Top 15 Manufacturers by Vehicle Model Count
+
 USE autoinsight;
 
 SELECT mf.name AS manufacturer,
