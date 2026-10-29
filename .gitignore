@@ -1,3 +1,16 @@
 .terraform/
 *.tfstate*
 *.tfvars
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment variables
+.env.local
+**/.env.local
+
+# Next.js
+.next/
+**/.next/
+out/
