@@ -22,8 +22,8 @@ cursor = connection.cursor()
 # Create SQL query with 29 placeholders
 query = "INSERT INTO staging_recalls VALUES (" + ",".join(["%s"] * 29) + ")"
 
-rows = []
-
+batch = []
+total_insertion_count = 0
 # Dataset location in Google Cloud Shell
 data_path = Path.home() / "autoinsight-data" / "FLAT_RCL_POST_2010.txt"
 
@@ -31,18 +31,21 @@ with open(data_path, "r", encoding="latin-1", newline="") as f:
     reader = csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
 
     for i, row in enumerate(reader):
-        if i == 100:
-            break
+        batch.append(row)
+        
+        if len(batch) == 1000:
+            cursor.executemany(query, batch)
+            connection.commit()
+            total_insertion_count += len(batch)
+            batch.clear()
+        
+    if (batch):
+        cursor.executemany(query, batch)
+        connection.commit()
+        total_insertion_count += len(batch)
 
-        rows.append(row)
 
-# Insert 100 records into MySQL
-cursor.executemany(query, rows)
-
-# Save changes
-connection.commit()
-
-print(f"Inserted {cursor.rowcount} records")
+print(f"Inserted {total_insertion_count} records")
 
 cursor.close()
 connection.close()
