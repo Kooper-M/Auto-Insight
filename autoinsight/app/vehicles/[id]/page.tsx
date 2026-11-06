@@ -1,129 +1,111 @@
+import { Suspense } from 'react';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
+import type { RowDataPacket } from 'mysql2/promise';
 
-"use client";
+import { pool } from '@/lib/db';
 
-import { use, useState } from "react";
-import Link from "next/link";
-import { vehicles } from "../../vehicles";
+interface VehicleModelRow extends RowDataPacket {
+  model_id: number;
+  make_name: string | null;
+  model: string | null;
+  model_year: number | null;
+}
 
-export default function VehicleDetails({
-  params,
-}: {
+interface RecallRow extends RowDataPacket {
+  recall_id: number;
+  campaign_number: string | null;
+  report_date: string | null;
+  summary: string | null;
+  remedy: string | null;
+}
+
+interface VehiclePageProps {
   params: Promise<{ id: string }>;
-}) {
-  const { id } = use(params);
-  const [tab, setTab] = useState("Overview");
-  const vehicle = vehicles.find((v) => v.id === Number(id));
+}
 
-  if (!vehicle) {
-    return (
-      <main className="p-10">
-        <p>Vehicle not found.</p>
-        <Link href="/" className="text-blue-600">Back to Search</Link>
-      </main>
-    );
+async function RecallDetails({ params }: VehiclePageProps) {
+  await connection();
+  const { id } = await params;
+  const modelId = Number(id);
+
+  if (!/^\d+$/.test(id) || !Number.isSafeInteger(modelId) || modelId > 2_147_483_647) {
+    notFound();
   }
 
-  const tabs = ["Overview", "Complaints", "Recalls", "Maintenance"];
+  const [models] = await pool.execute<VehicleModelRow[]>(
+    `SELECT vm.model_id, m.make_name, vm.model, vm.model_year
+     FROM VEHICLE_MODEL vm
+     LEFT JOIN MAKE m ON m.make_id = vm.make_id
+     WHERE vm.model_id = ?`,
+    [modelId],
+  );
+  const vehicle = models[0];
+  if (!vehicle) notFound();
 
+  const [recalls] = await pool.execute<RecallRow[]>(
+    `SELECT r.recall_id,
+            r.campaign_number,
+            DATE_FORMAT(r.report_date, '%Y-%m-%d') AS report_date,
+            r.summary,
+            r.remedy
+     FROM RECALL_MODEL rm
+     JOIN RECALL r ON r.recall_id = rm.recall_id
+     WHERE rm.model_id = ? AND r.report_date >= '2020-01-01'
+     ORDER BY r.report_date DESC, r.recall_id DESC`,
+    [modelId],
+  );
+
+  return (
+    <>
+      <header className="mb-6 rounded-md bg-[#d9edf7] px-7 py-6">
+        <h1 className="text-4xl font-light text-[#31708f]">
+          {vehicle.model_year ?? 'Unknown year'} {vehicle.make_name ?? 'Unknown make'} {vehicle.model ?? 'Unknown model'}
+        </h1>
+      </header>
+      <section aria-labelledby="recalls-heading" className="rounded-md border border-gray-200 bg-white p-6 shadow-sm">
+        <h2 id="recalls-heading" className="text-2xl font-medium">Safety recalls</h2>
+        <p className="mb-6 mt-2 text-gray-600">
+          {recalls.length} {recalls.length === 1 ? 'recall' : 'recalls'} reported since January 1, 2020. Most recent first.
+        </p>
+        {recalls.length === 0 ? (
+          <p className="text-gray-600">No recalls reported since 2020 were found for this model in the database.</p>
+        ) : (
+          <div className="space-y-6">
+            {recalls.map((recall) => (
+              <article key={recall.recall_id} className="rounded-md border border-gray-200 p-5">
+                <h3 className="text-xl font-medium text-[#31708f]">
+                  Campaign {recall.campaign_number ?? 'number unavailable'}
+                </h3>
+                <p className="mt-2 text-sm text-gray-600">
+                  Reported: {recall.report_date ? (
+                    <time dateTime={recall.report_date}>{recall.report_date}</time>
+                  ) : 'Date unavailable'}
+                </p>
+                <h4 className="mb-2 mt-5 font-semibold">What was recalled</h4>
+                <p className="whitespace-pre-wrap">{recall.summary?.trim() || 'No summary provided.'}</p>
+                <h4 className="mb-2 mt-5 font-semibold">Remedy</h4>
+                <p className="whitespace-pre-wrap">{recall.remedy?.trim() || 'No remedy provided.'}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+export default function VehicleDetails({ params }: VehiclePageProps) {
   return (
     <main className="min-h-screen bg-[#f5f7f9] text-gray-800">
       <div className="mx-auto max-w-6xl px-6 py-10">
         <Link href="/" className="mb-5 inline-block text-[#337ab7] hover:underline">
           ← Back to Search
         </Link>
-
-        <header className="mb-6 rounded-md bg-[#d9edf7] px-7 py-6">
-          <h1 className="text-4xl font-light text-[#31708f]">
-            {vehicle.year} {vehicle.make} {vehicle.model}
-          </h1>
-          <p className="mt-2 text-[#31708f]">
-            Vehicle Reliability and Safety Information
-          </p>
-        </header>
-
-        <div className="rounded-md border bg-white shadow-sm">
-          <div className="flex overflow-x-auto border-b">
-            {tabs.map((name) => (
-              <button
-                key={name}
-                onClick={() => setTab(name)}
-                className={`px-6 py-4 text-sm font-medium ${
-                  tab === name
-                    ? "border-b-2 border-[#337ab7] bg-blue-50 text-[#337ab7]"
-                    : "text-gray-500 hover:bg-gray-50"
-                }`}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-
-          <div className="p-7">
-            {tab === "Overview" && (
-              <div>
-                <h2 className="mb-5 text-2xl font-medium">Vehicle Overview</h2>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {[
-                    ["Manufacturer", vehicle.make],
-                    ["Model", vehicle.model],
-                    ["Model Year", vehicle.year],
-                    ["Vehicle Type", vehicle.type],
-                    ["Reported Complaints", vehicle.complaints],
-                    ["Safety Recalls", vehicle.recalls],
-                  ].map(([label, value]) => (
-                    <div key={label} className="rounded border bg-gray-50 p-4">
-                      <p className="text-sm text-gray-500">{label}</p>
-                      <p className="mt-1 text-xl font-medium">{value}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {tab === "Complaints" && (
-              <div>
-                <h2 className="mb-3 text-2xl font-medium">Complaints</h2>
-                <p className="text-gray-600">
-                  {vehicle.complaints} reported complaints for this vehicle.
-                </p>
-                <p className="mt-4 text-sm text-gray-400">
-                  Individual complaint records will appear here once connected to the database.
-                </p>
-              </div>
-            )}
-
-            {tab === "Recalls" && (
-              <div>
-                <h2 className="mb-3 text-2xl font-medium">Safety Recalls</h2>
-                <p className="text-gray-600">
-                  {vehicle.recalls} safety recalls associated with this vehicle.
-                </p>
-                <p className="mt-4 text-sm text-gray-400">
-                  Recall dates, affected components, and descriptions will appear here.
-                </p>
-              </div>
-            )}
-
-            {tab === "Maintenance" && (
-              <div>
-                <h2 className="mb-3 text-2xl font-medium">Maintenance History</h2>
-                <p className="text-gray-600">
-                  View and manage maintenance records for this vehicle.
-                </p>
-                <button
-                  disabled
-                  className="mt-5 cursor-not-allowed rounded bg-gray-300 px-5 py-2 text-gray-600"
-                >
-                  Add Maintenance Record (Coming Soon)
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <p className="mt-4 text-sm text-gray-400">
-          Demonstration data only. Real records will be loaded from the backend.
-        </p>
+        <Suspense fallback={<p role="status">Loading recall details…</p>}>
+          <RecallDetails params={params} />
+        </Suspense>
       </div>
     </main>
   );

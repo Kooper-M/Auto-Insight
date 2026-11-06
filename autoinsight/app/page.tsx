@@ -1,179 +1,185 @@
+'use client';
 
-"use client";
-
-import { useState } from "react";
-import Link from "next/link";
-import { vehicles } from "./vehicles";
+import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import type { RecallStat } from '@/types/analytics';
+import ManufacturerAnalytics from './manufacturer-analytics';
 
 export default function Home() {
-  const [search, setSearch] = useState("");
-  const [showFilters, setShowFilters] = useState(false);
-  const [type, setType] = useState("All");
-  const [year, setYear] = useState("All");
-  const [sort, setSort] = useState("model");
+  const [search, setSearch] = useState('');
+  const [year, setYear] = useState('');
+  const [sort, setSort] = useState('recalls');
+  const [request, setRequest] = useState({ query: '' });
+  const [results, setResults] = useState<RecallStat[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const filtered = vehicles
-    .filter((vehicle) => {
-      const name = `${vehicle.make} ${vehicle.model}`.toLowerCase();
-      return (
-        name.includes(search.toLowerCase()) &&
-        (type === "All" || vehicle.type === type) &&
-        (year === "All" || vehicle.year.toString() === year)
-      );
-    })
-    .sort((a, b) => {
-      if (sort === "complaints") return b.complaints - a.complaints;
-      if (sort === "recalls") return b.recalls - a.recalls;
-      if (sort === "year") return b.year - a.year;
-      return `${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`);
-    });
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadResults() {
+      try {
+        const response = await fetch(`/api/analytics/recalls?${request.query}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`Search failed (HTTP ${response.status}). Please try again.`);
+        }
+        const data: RecallStat[] = await response.json();
+        if (!Array.isArray(data)) throw new Error('Unexpected search response.');
+        if (!controller.signal.aborted) setResults(data);
+      } catch (error: unknown) {
+        if (!controller.signal.aborted) {
+          setError(error instanceof Error ? error.message : 'Search failed.');
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+
+    void loadResults();
+    return () => controller.abort();
+  }, [request]);
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const params = new URLSearchParams({ sort });
+    if (search.trim()) params.set('q', search.trim());
+    if (year) params.set('year', year);
+    setLoading(true);
+    setError(null);
+    setRequest({ query: params.toString() });
+  }
+
+  function clearSearch() {
+    setSearch('');
+    setYear('');
+    setSort('recalls');
+    setLoading(true);
+    setError(null);
+    setRequest({ query: '' });
+  }
 
   return (
-    <main className="min-h-screen bg-[#f5f7f9] text-gray-800">
-      <div className="mx-auto max-w-7xl px-6 py-10">
+    <main className="min-h-screen bg-[#f5f7f9] px-6 py-10 text-gray-800">
+      <div className="mx-auto max-w-7xl">
         <header className="mb-8 rounded-md bg-[#d9edf7] px-7 py-6">
-          <h1 className="text-4xl font-light text-[#31708f]">
-            AutoInsight
-          </h1>
+          <h1 className="text-4xl font-light text-[#31708f]">AutoInsight</h1>
           <p className="mt-2 text-sm text-[#31708f]">
-            Vehicle Reliability and Safety Explorer
+            Search vehicle models by recalls reported since 2020
           </p>
         </header>
 
-        <div className="rounded-md border border-gray-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center gap-3 border-b p-4">
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className="rounded border bg-gray-100 px-4 py-3 hover:bg-gray-200"
-            >
-              ☰ Filters
-            </button>
-
-            <input
-              type="text"
-              placeholder="Search manufacturer or model..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="min-w-56 flex-1 rounded border border-gray-300 px-4 py-3 outline-none focus:border-blue-400"
-            />
-
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-              className="rounded border border-gray-300 bg-white px-4 py-3"
-            >
-              <option value="model">Name</option>
-              <option value="year">Year</option>
-              <option value="complaints">Complaints</option>
-              <option value="recalls">Recalls</option>
-            </select>
-          </div>
-
-          {showFilters && (
-            <div className="flex flex-wrap gap-6 border-b bg-gray-50 p-5">
-              <div>
-                <label className="mb-2 block text-sm text-gray-500">
-                  Vehicle Type
-                </label>
-                <select
-                  value={type}
-                  onChange={(e) => setType(e.target.value)}
-                  className="rounded border bg-white px-4 py-2"
-                >
-                  <option value="All">All Types</option>
-                  <option value="Sedan">Sedan</option>
-                  <option value="SUV">SUV</option>
-                  <option value="Truck">Truck</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-2 block text-sm text-gray-500">
-                  Model Year
-                </label>
-                <select
-                  value={year}
-                  onChange={(e) => setYear(e.target.value)}
-                  className="rounded border bg-white px-4 py-2"
-                >
-                  <option value="All">All Years</option>
-                  <option value="2023">2023</option>
-                  <option value="2022">2022</option>
-                  <option value="2021">2021</option>
-                </select>
-              </div>
-
-              <button
-                onClick={() => {
-                  setType("All");
-                  setYear("All");
-                  setSearch("");
-                }}
-                className="self-end rounded border bg-white px-4 py-2 hover:bg-gray-100"
-              >
-                Clear Filters
-              </button>
+        <section className="rounded-md border border-gray-200 bg-white shadow-sm">
+          <form onSubmit={submitSearch} className="flex flex-wrap items-end gap-4 border-b p-4">
+            <div className="min-w-56 flex-1">
+              <label htmlFor="vehicle-search" className="mb-2 block text-sm font-medium">
+                Make or model
+              </label>
+              <input
+                id="vehicle-search"
+                type="search"
+                placeholder="e.g. Toyota, Ford F-150, Civic"
+                maxLength={100}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                className="w-full rounded border border-gray-300 px-4 py-3"
+              />
             </div>
-          )}
+            <div>
+              <label htmlFor="model-year" className="mb-2 block text-sm font-medium">
+                Model year (optional)
+              </label>
+              <input
+                id="model-year"
+                type="number"
+                min={1886}
+                max={9999}
+                step={1}
+                placeholder="Any year"
+                value={year}
+                onChange={(event) => setYear(event.target.value)}
+                className="w-44 rounded border border-gray-300 px-4 py-3"
+              />
+            </div>
+            <div>
+              <label htmlFor="sort-order" className="mb-2 block text-sm font-medium">
+                Sort by
+              </label>
+              <select
+                id="sort-order"
+                value={sort}
+                onChange={(event) => setSort(event.target.value)}
+                className="rounded border border-gray-300 bg-white px-4 py-3"
+              >
+                <option value="recalls">Most recalls</option>
+                <option value="year">Newest model year</option>
+                <option value="model">Make and model</option>
+              </select>
+            </div>
+            <button type="submit" className="rounded bg-[#337ab7] px-5 py-3 text-white hover:bg-[#286090]">
+              Search
+            </button>
+            <button type="button" onClick={clearSearch} className="rounded border px-4 py-3 hover:bg-gray-100">
+              Clear
+            </button>
+          </form>
 
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b bg-gray-50 text-[#337ab7]">
-                  <th className="p-4 font-medium">Vehicle</th>
-                  <th className="p-4 font-medium">Year</th>
-                  <th className="p-4 font-medium">Type</th>
-                  <th className="p-4 font-medium">Complaints</th>
-                  <th className="p-4 font-medium">Recalls</th>
-                  <th className="p-4 font-medium">Details</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {filtered.map((vehicle, index) => (
-                  <tr
-                    key={vehicle.id}
-                    className={`border-b hover:bg-[#d9edf7] ${
-                      index % 2 === 0 ? "bg-white" : "bg-[#f5f9fc]"
-                    }`}
-                  >
-                    <td className="p-4">
-                      <Link
-                        href={`/vehicles/${vehicle.id}`}
-                        className="text-lg text-[#337ab7] hover:underline"
-                      >
-                        {vehicle.make}, {vehicle.model}
-                      </Link>
-                    </td>
-                    <td className="p-4">{vehicle.year}</td>
-                    <td className="p-4">{vehicle.type}</td>
-                    <td className="p-4">{vehicle.complaints}</td>
-                    <td className="p-4">{vehicle.recalls}</td>
-                    <td className="p-4">
-                      <Link
-                        href={`/vehicles/${vehicle.id}`}
-                        className="text-[#337ab7] hover:underline"
-                      >
-                        View →
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {filtered.length === 0 && (
+          <div aria-live="polite" aria-busy={loading}>
+            {loading ? (
+              <p role="status" className="p-8 text-center">Searching the database…</p>
+            ) : error ? (
+              <p role="alert" className="p-8 text-center text-red-700">{error}</p>
+            ) : results.length === 0 ? (
               <p className="p-8 text-center text-gray-500">
-                No matching vehicles found.
+                No matching models with recalls reported since 2020.
               </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="border-b bg-gray-50 text-[#337ab7]">
+                    <tr>
+                      <th scope="col" className="p-4">Make</th>
+                      <th scope="col" className="p-4">Model</th>
+                      <th scope="col" className="p-4">Model year</th>
+                      <th scope="col" className="p-4">Recalls</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {results.map((row) => (
+                      <tr key={row.model_id} className="border-b hover:bg-[#d9edf7]">
+                        <td className="p-4">{row.make_name ?? 'Unknown'}</td>
+                        <td className="p-4">
+                          <Link href={`/vehicles/${row.model_id}`} prefetch={false} className="text-[#337ab7] underline hover:text-[#286090]">
+                            {row.model ?? 'Unknown'}
+                          </Link>
+                        </td>
+                        <td className="p-4">{row.model_year ?? 'Unknown'}</td>
+                        <td className="p-4">
+                          <Link
+                            href={`/vehicles/${row.model_id}`}
+                            prefetch={false}
+                            aria-label={`View ${row.recall_count} recalls for ${row.model_year ?? ''} ${row.make_name ?? ''} ${row.model ?? ''}`}
+                            className="text-[#337ab7] underline hover:text-[#286090]"
+                          >
+                            {row.recall_count} — View recalls
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
+          <p className="border-t bg-gray-50 px-5 py-3 text-sm text-gray-500">
+            {loading || error ? 'Up to 15 results per search.' : `Showing ${results.length} results (maximum 15).`}
+            {' '}Search and model-year filters apply across the database before the result limit.
+          </p>
+        </section>
 
-          <div className="border-t bg-gray-50 px-5 py-3 text-sm text-gray-500">
-            Showing {filtered.length} of {vehicles.length} vehicles
-            <span className="ml-2">(sample data)</span>
-          </div>
-        </div>
+        <ManufacturerAnalytics />
       </div>
     </main>
   );
