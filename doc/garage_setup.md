@@ -24,7 +24,7 @@ The existing maintenance AUTO_INCREMENT setup is still required for adding maint
 
 The application has no authentication. This is a shared garage, explicitly labeled on the page. New records use the selected model_id and NULL for the optional vin and created_by_user_id fields, consistent with the existing schema. The endpoint ignores client-supplied ownership fields; existing vehicle/user associations are untouched. Maintenance continues to copy the saved vehicle's owner when recording service. Add server-side authentication and ownership checks separately if private garages are needed.
 
-Different individual vehicles can share a model, so model_id is not unique in VEHICLE. The button prevents repeat clicks during saving and stays disabled after a successful save while mounted. Searching again or reloading allows saving another individual vehicle of that model. VIN entry and garage deletion are outside this feature's scope.
+Different individual vehicles can share a model, so model_id is not unique in VEHICLE. The button prevents repeat clicks during saving and stays disabled after a successful save while mounted. Searching again or reloading allows saving another individual vehicle of that model. VIN entry is outside this feature's scope. Garage deletion asks for confirmation and deletes the vehicle and its maintenance records in one transaction. Other linked records, such as mileage history, can prevent deletion; in that case the transaction rolls back and preserves the maintenance records. The app account needs DELETE privileges on VEHICLE and MAINTENANCE.
 
 ## Verification
 

@@ -7,3 +7,8 @@ export interface GarageVehicle {
   model: string | null;
   model_year: number | null;
 }
+
+export interface VehicleReport {
+  recalls: { component_id: number; component_name: string | null; recall_count: number }[];
+  maintenance: { component_id: number | null; component_name: string | null; service_count: number; latest_service_date: string | null }[];
+}
