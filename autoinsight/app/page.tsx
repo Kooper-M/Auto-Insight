@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import type { RecallStat } from '@/types/analytics';
 import ManufacturerAnalytics from './manufacturer-analytics';
+import AddToGarage from './add-to-garage';
 
 export default function Home() {
   const [search, setSearch] = useState('');
@@ -66,6 +67,8 @@ export default function Home() {
       <div className="mx-auto max-w-7xl">
         <header className="mb-8 rounded-md bg-[#d9edf7] px-7 py-6">
           <h1 className="text-4xl font-light text-[#31708f]">AutoInsight</h1>
+          <Link href="/garage" className="mr-5 mt-3 inline-block text-[#337ab7] underline">My Garage</Link>
+          <Link href="/maintenance" className="mt-3 inline-block text-[#337ab7] underline">Manage vehicle maintenance</Link>
           <p className="mt-2 text-sm text-[#31708f]">
             Search vehicle models by recalls reported since 2020
           </p>
@@ -143,6 +146,7 @@ export default function Home() {
                       <th scope="col" className="p-4">Make</th>
                       <th scope="col" className="p-4">Model</th>
                       <th scope="col" className="p-4">Model year</th>
+                      <th scope="col" className="p-4">Garage</th>
                       <th scope="col" className="p-4">Recalls</th>
                     </tr>
                   </thead>
@@ -156,6 +160,9 @@ export default function Home() {
                           </Link>
                         </td>
                         <td className="p-4">{row.model_year ?? 'Unknown'}</td>
+                        <td className="p-4">
+                          <AddToGarage modelId={row.model_id} label={`${row.model_year ?? ''} ${row.make_name ?? ''} ${row.model ?? ''}`} />
+                        </td>
                         <td className="p-4">
                           <Link
                             href={`/vehicles/${row.model_id}`}
