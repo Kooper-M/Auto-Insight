@@ -1,5 +1,5 @@
 import { connection, NextResponse } from 'next/server';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { RowDataPacket, ProcedureCallPacket } from 'mysql2/promise';
 
 import { pool } from '@/lib/db';
 import type {
@@ -28,18 +28,17 @@ export async function GET(request: Request): Promise<
   }
 
   try {
-    const [rows] = await pool.execute<ManufacturerRow[]>(`
-      SELECT mf.name AS manufacturer,
-             COUNT(vm.model_id) AS model_count,
-             COUNT(DISTINCT m.make_id) AS make_count
-      FROM MANUFACTURER mf
-      JOIN MAKE m ON mf.manufacturer_id = m.manufacturer_id
-      JOIN VEHICLE_MODEL vm ON m.make_id = vm.make_id
-      ${search ? "WHERE LOWER(mf.name) LIKE LOWER(?) ESCAPE '!'" : ''}
-      GROUP BY mf.manufacturer_id, mf.name
-      ORDER BY model_count DESC, mf.name, mf.manufacturer_id
-      LIMIT 15
-    `, search ? [`%${search.replace(/[!%_]/g, '!$&')}%`] : []);
+    // call stored procedure for manufacturer analytics
+    const searchPattern = search
+      ? `%${search.replace(/[!%_]/g, '!$&')}%`
+      : null;
+
+    const [data] = await pool.execute<ProcedureCallPacket<ManufacturerRow[]>>(
+      'CALL GetVehicleAnalytics(?, ?)',
+      ['manufacturers', searchPattern],
+    );
+
+    const rows = data[0];
 
     const results: ManufacturerStat[] = rows.map((row) => ({
       manufacturer: row.manufacturer,
