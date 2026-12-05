@@ -37,6 +37,3 @@ Each aggregate independently uses both multiple-relation joins and GROUP BY aggr
 
 REPEATABLE READ gives the ordinary consistent reads a shared snapshot established by the first SELECT, so both report sections reflect the same database state even if records change while the report is generated. This assumes transactional InnoDB tables. The transaction-specific isolation setting applies only to the next transaction, avoiding a persistent change to the pooled session. On failure the application rolls back and releases the connection (or destroys it if rollback fails).
 
-## Trigger and stored procedure
-
-Not yet implemented; add their SQL and descriptions here when completed.
