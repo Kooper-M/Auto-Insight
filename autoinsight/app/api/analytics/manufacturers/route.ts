@@ -8,6 +8,7 @@ import type {
 } from '@/types/analytics';
 
 interface ManufacturerRow extends RowDataPacket {
+  manufacturer_id: number;
   manufacturer: string | null;
   model_count: number | string;
   make_count: number | string;
@@ -40,7 +41,16 @@ export async function GET(request: Request): Promise<
 
     const rows = data[0];
 
+    if (rows.some((row) => !Number.isInteger(row.manufacturer_id) || row.manufacturer_id <= 0)) {
+      console.error('GetVehicleAnalytics returned manufacturer results without valid IDs.');
+      return NextResponse.json(
+        { error: 'The database stored procedure is out of date. Run database/stored_procedure.sql and check its EXECUTE permissions.' },
+        { status: 500 },
+      );
+    }
+
     const results: ManufacturerStat[] = rows.map((row) => ({
+      manufacturer_id: row.manufacturer_id,
       manufacturer: row.manufacturer,
       model_count: Number(row.model_count),
       make_count: Number(row.make_count),

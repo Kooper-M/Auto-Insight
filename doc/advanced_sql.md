@@ -37,6 +37,51 @@ Each aggregate independently uses both multiple-relation joins and GROUP BY aggr
 
 REPEATABLE READ gives the ordinary consistent reads a shared snapshot established by the first SELECT, so both report sections reflect the same database state even if records change while the report is generated. This assumes transactional InnoDB tables. The transaction-specific isolation setting applies only to the next transaction, avoiding a persistent change to the pooled session. On failure the application rolls back and releases the connection (or destroys it if rollback fails).
 
-## Trigger and stored procedure
+## Vehicle analytics stored procedure
 
-Not yet implemented; add their SQL and descriptions here when completed.
+`GetVehicleAnalytics(report_type, search_pattern)` is defined in
+`database/stored_procedure.sql`, with a copy and example calls in
+`doc/stored_procedure.sql`. It has three report options:
+
+- `manufacturers`: returns up to 15 manufacturers ranked by model count,
+  including each manufacturer's ID, name, model count, and distinct make count.
+  The second argument is an optional SQL `LIKE` pattern; pass `NULL` for all
+  manufacturers. The home page search uses this option and links each result
+  to its manufacturer report by ID.
+- `manufacturer-report`: takes a manufacturer ID as the second argument and
+  returns its makes and models, model years, and recall counts, along with
+  manufacturer-wide make, model, and recall totals. The report API at
+  `/api/analytics/manufacturers/[id]` calls this option; the page at
+  `/manufacturers/[id]` displays the result and links models to their vehicle
+  detail pages. Models without recalls are included.
+- `by-year`: returns up to 15 model years with recall, model, and make counts.
+  The `/api/analytics/by-year` endpoint uses this option; it is not currently
+  displayed on the website.
+
+Recall counts cover recalls reported since January 1, 2020. A manufacturer
+total counts a recall only once even if it is associated with multiple models;
+individual model counts can therefore add up to more than the total. These
+are model-level associations, not a determination of VIN-specific applicability
+or repair status.
+
+To install or update the routine, connect to the `autoinsight` database as a
+user allowed to manage routines and run `SOURCE database/stored_procedure.sql;`
+from the repository root. The script drops and recreates the routine; verify
+the application account still has `EXECUTE` permission afterward. The updated
+procedure was installed in the configured database and all three options were
+checked with that application account. To test manually, run:
+
+```sql
+CALL GetVehicleAnalytics('manufacturers', '%Toyota%');
+-- Replace 123 with a manufacturer_id returned above.
+CALL GetVehicleAnalytics('manufacturer-report', '123');
+CALL GetVehicleAnalytics('by-year', NULL);
+```
+
+## Maintenance mileage trigger
+
+`doc/trigger.sql` defines an `AFTER INSERT` trigger on `MAINTENANCE` that
+records eligible mileage in `MILEAGE_HISTORY`, skipping a matching vehicle,
+mileage, and date already present. The file also contains the required
+`AUTO_INCREMENT` change for the mileage history ID. Check the database's
+current trigger and schema before applying it.

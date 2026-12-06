@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import type { ManufacturerStat } from '@/types/analytics';
 
 export default function ManufacturerAnalytics() {
@@ -21,7 +22,8 @@ export default function ManufacturerAnalytics() {
           signal: controller.signal,
         });
         if (!response.ok) {
-          throw new Error(`Manufacturer search failed (HTTP ${response.status}). Please try again.`);
+          const body: { error?: string } = await response.json().catch(() => ({}));
+          throw new Error(body.error || `Manufacturer search failed (HTTP ${response.status}). Please try again.`);
         }
         const data: ManufacturerStat[] = await response.json();
         if (!Array.isArray(data)) throw new Error('Unexpected manufacturer response.');
@@ -107,9 +109,9 @@ export default function ManufacturerAnalytics() {
                 </tr>
               </thead>
               <tbody>
-                {results.map((row, index) => (
-                  <tr key={index} className="border-b hover:bg-[#d9edf7]">
-                    <td className="p-4">{row.manufacturer ?? 'Unknown'}</td>
+                {results.map((row) => (
+                  <tr key={row.manufacturer_id} className="border-b hover:bg-[#d9edf7]">
+                    <td className="p-4"><Link href={`/manufacturers/${row.manufacturer_id}`} className="text-[#337ab7] underline hover:text-[#286090]">{row.manufacturer ?? 'Unknown'}</Link></td>
                     <td className="p-4">{row.model_count}</td>
                     <td className="p-4">{row.make_count}</td>
                   </tr>

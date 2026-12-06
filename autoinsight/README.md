@@ -34,3 +34,15 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Manufacturer report database setup
+
+The manufacturer search and report require the current `GetVehicleAnalytics`
+definition. Connect to the `autoinsight` MySQL database with an account allowed
+to manage routines and run `SOURCE database/stored_procedure.sql;` from the
+repository root. This drops and recreates the routine; verify that the app
+account still has `EXECUTE` permission afterward and regrant it if needed.
+Deploy the updated routine before the updated app. Search for a manufacturer
+on the home page, then select its name to open the report. Recall counts cover
+recalls reported since 2020; manufacturer totals count each recall once even
+if it is linked to multiple models.
